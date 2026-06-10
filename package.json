@@ -1,0 +1,21 @@
+{
+  "name": "microservices-app",
+  "private": true,
+  "workspaces": [
+    "api-gateway",
+    "user-service",
+    "chat-service",
+    "notification-service",
+    "shared",
+    "product-service",
+    "order-service",
+    "payment-service",
+    "etl-service"
+  ],
+  "scripts": {
+    "start": "npx concurrently \"npm run start --workspace=api-gateway\" \"npm run start --workspace=user-service\" \"npm run start --workspace=chat-service\" \"npm run start --workspace=notification-service\" \"npm run start --workspace=product-service\" \"npm run start --workspace=order-service\" \"npm run start --workspace=payment-service\" \"npm run start --workspace=etl-service\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.1"
+  }
+}

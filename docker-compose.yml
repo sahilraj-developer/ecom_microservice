@@ -1,0 +1,176 @@
+version: '3.8'
+
+services:
+  # ---------------- Infrastructure ----------------
+  mongodb:
+    image: mongo:6.0
+    container_name: mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - ecommerce-network
+
+  redis:
+    image: redis:7.0-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    networks:
+      - ecommerce-network
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.3.0
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - ecommerce-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.3.0
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    networks:
+      - ecommerce-network
+
+  # ---------------- Microservices ----------------
+  api-gateway:
+    build: .
+    container_name: api-gateway
+    environment:
+      - SERVICE_NAME=api-gateway
+      - PORT=3000
+    ports:
+      - "3000:3000"
+    networks:
+      - ecommerce-network
+    depends_on:
+      - user-service
+      - chat-service
+      - product-service
+      - order-service
+
+  user-service:
+    build: .
+    container_name: user-service
+    environment:
+      - SERVICE_NAME=user-service
+      - USER_SERVICE_PORT=3001
+      - MONGO_URI=mongodb://mongodb:27017/ecommerce_users
+      - KAFKA_BROKERS=kafka:29092
+      - JWT_SECRET=mysecret
+    ports:
+      - "3001:3001"
+    depends_on:
+      - mongodb
+      - kafka
+    networks:
+      - ecommerce-network
+
+  chat-service:
+    build: .
+    container_name: chat-service
+    environment:
+      - SERVICE_NAME=chat-service
+      - CHAT_SERVICE_PORT=3002
+      - MONGO_URI=mongodb://mongodb:27017/ecommerce_chat
+      - KAFKA_BROKERS=kafka:29092
+    ports:
+      - "3002:3002"
+    depends_on:
+      - mongodb
+      - kafka
+    networks:
+      - ecommerce-network
+
+  product-service:
+    build: .
+    container_name: product-service
+    environment:
+      - SERVICE_NAME=product-service
+      - PRODUCT_SERVICE_PORT=3003
+      - MONGO_URI=mongodb://mongodb:27017/ecommerce_products
+      - KAFKA_BROKERS=kafka:29092
+      - REDIS_URL=redis://redis:6379
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET}
+    ports:
+      - "3003:3003"
+    depends_on:
+      - mongodb
+      - redis
+      - kafka
+    networks:
+      - ecommerce-network
+
+  order-service:
+    build: .
+    container_name: order-service
+    environment:
+      - SERVICE_NAME=order-service
+      - ORDER_SERVICE_PORT=3004
+      - MONGO_URI=mongodb://mongodb:27017/ecommerce_orders
+      - KAFKA_BROKERS=kafka:29092
+    ports:
+      - "3004:3004"
+    depends_on:
+      - mongodb
+      - kafka
+    networks:
+      - ecommerce-network
+
+  payment-service:
+    build: .
+    container_name: payment-service
+    environment:
+      - SERVICE_NAME=payment-service
+      - MONGO_URI=mongodb://mongodb:27017/ecommerce_payments
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - mongodb
+      - kafka
+    networks:
+      - ecommerce-network
+
+  etl-service:
+    build: .
+    container_name: etl-service
+    environment:
+      - SERVICE_NAME=etl-service
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - kafka
+    networks:
+      - ecommerce-network
+
+  notification-service:
+    build: .
+    container_name: notification-service
+    environment:
+      - SERVICE_NAME=notification-service
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - kafka
+    networks:
+      - ecommerce-network
+
+networks:
+  ecommerce-network:
+    driver: bridge
+
+volumes:
+  mongo-data:
