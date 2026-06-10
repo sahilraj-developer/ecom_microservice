@@ -2,7 +2,7 @@ require('dotenv').config({ path: '../.env' });
 const express = require('express');
 const cors = require('cors');
 const jwt = require('jsonwebtoken');
-const { logger, broker, connectDB } = require('shared');
+const { logger, connectKafkaProducer, publishEvent, connectDB } = require('shared');
 const User = require('./models/User');
 
 const app = express();
@@ -36,7 +36,7 @@ app.post('/register', async (req, res) => {
     logger.info(`User registered: ${username}`);
 
     // Publish event for other services (e.g., Notification Service)
-    await broker.publishMessage('user_events', 'user.registered', {
+    await publishEvent('user_events', 'user.registered', {
       id: newUser._id,
       username: newUser.username,
       email: newUser.email
@@ -81,7 +81,7 @@ app.get('/', async (req, res) => {
 const startService = async () => {
   try {
     await connectDB('user-service');
-    await broker.connectRabbitMQ();
+    await connectKafkaProducer();
     app.listen(PORT, () => {
       logger.info(`User Service running on port ${PORT}`);
     });

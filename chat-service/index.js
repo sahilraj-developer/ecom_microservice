@@ -1,7 +1,7 @@
 require('dotenv').config({ path: '../.env' });
 const express = require('express');
 const cors = require('cors');
-const { logger, broker, connectDB } = require('shared');
+const { logger, connectKafkaProducer, publishEvent, connectDB } = require('shared');
 const Message = require('./models/Message');
 
 const app = express();
@@ -28,7 +28,7 @@ app.post('/messages', async (req, res) => {
     logger.info(`Message saved to DB from ${senderId} to ${receiverId}`);
 
     // Publish event for real-time notifications or other services
-    await broker.publishMessage('chat_events', 'message.sent', {
+    await publishEvent('chat_events', 'message.sent', {
       id: newMessage._id,
       senderId,
       receiverId,
@@ -60,7 +60,7 @@ app.get('/messages/:userId', async (req, res) => {
 const startService = async () => {
   try {
     await connectDB('chat-service');
-    await broker.connectRabbitMQ();
+    await connectKafkaProducer();
     app.listen(PORT, () => {
       logger.info(`Chat Service running on port ${PORT}`);
     });
