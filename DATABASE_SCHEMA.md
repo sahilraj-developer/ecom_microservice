@@ -4,6 +4,59 @@ In this microservice architecture, we strictly follow the **Database-per-Service
 
 Here is a visual representation of the schemas utilized by the individual microservices.
 
+```mermaid
+erDiagram
+    User ||--o{ Order : "places"
+    User ||--o{ Payment : "makes"
+    User ||--o{ Message : "sends/receives"
+    Product ||--o{ Order : "is ordered in"
+    Order ||--o| Payment : "is paid by"
+
+    User {
+        ObjectId _id PK
+        String username
+        String email
+        String password
+        Date createdAt
+    }
+
+    Product {
+        ObjectId _id PK
+        String name
+        Number price
+        String imageUrl
+        Number stock
+        Date createdAt
+    }
+
+    Order {
+        ObjectId _id PK
+        String userId FK "User._id"
+        String productId FK "Product._id"
+        Number amount
+        String status "PENDING, CONFIRMED, CANCELLED"
+        Date createdAt
+    }
+
+    Payment {
+        ObjectId _id PK
+        String orderId FK "Order._id"
+        String userId FK "User._id"
+        Number amount
+        String status "SUCCESS, FAILED"
+        Date createdAt
+    }
+
+    Message {
+        ObjectId _id PK
+        ObjectId senderId FK "User._id"
+        ObjectId receiverId FK "User._id"
+        String content
+        Boolean isRead
+        Date createdAt
+    }
+```
+
 ---
 
 ## 1. User Service Database (`ecommerce_users`)
